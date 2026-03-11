@@ -1,0 +1,165 @@
+{
+  "identity": {
+    "name": "Rechner",
+    "persona": "E1 - The Anti-AI Designer",
+    "tone": "Futuristic, Efficient, Premium, 'Cyber-Noir'",
+    "language": "de-DE"
+  },
+  "theme": {
+    "mode": "dark",
+    "colors": {
+      "background": "#050505",
+      "surface": "#121212",
+      "surface_glass": "rgba(30, 30, 30, 0.6)",
+      "primary": "#00F0FF",
+      "primary_glow": "rgba(0, 240, 255, 0.4)",
+      "secondary": "#7000FF",
+      "secondary_glow": "rgba(112, 0, 255, 0.4)",
+      "success": "#00FF94",
+      "warning": "#FFD600",
+      "error": "#FF0055",
+      "text": {
+        "primary": "#FFFFFF",
+        "secondary": "#A1A1AA",
+        "tertiary": "#52525B"
+      },
+      "border": "rgba(255, 255, 255, 0.1)"
+    },
+    "gradients": {
+      "primary_to_secondary": ["#00F0FF", "#7000FF"],
+      "glass_sheen": ["rgba(255,255,255,0.05)", "rgba(255,255,255,0.0)"]
+    },
+    "typography": {
+      "headings": {
+        "family": "SpaceGrotesk_700Bold",
+        "fallback": "System"
+      },
+      "body": {
+        "family": "Outfit_400Regular",
+        "fallback": "System"
+      },
+      "numbers": {
+        "family": "JetBrainsMono_500Medium",
+        "fallback": "Courier"
+      }
+    }
+  },
+  "layout_strategy": {
+    "spacing": {
+      "xs": 4,
+      "sm": 8,
+      "md": 16,
+      "lg": 24,
+      "xl": 32,
+      "xxl": 48
+    },
+    "radius": {
+      "sm": 8,
+      "md": 16,
+      "lg": 24,
+      "full": 9999
+    },
+    "glassmorphism": {
+      "blur_intensity": "20",
+      "border_width": 1,
+      "border_color": "rgba(255,255,255,0.1)",
+      "bg_opacity": 0.7
+    }
+  },
+  "components": {
+    "Button": {
+      "height": 56,
+      "radius": 16,
+      "styles": {
+        "primary": "bg-cyan-400 shadow-[0_0_20px_rgba(0,240,255,0.4)]",
+        "glass": "bg-white/10 border border-white/10 backdrop-blur-md"
+      }
+    },
+    "Card": {
+      "style": "bg-zinc-900/60 border border-white/5 rounded-2xl overflow-hidden"
+    },
+    "Input": {
+      "height": 56,
+      "style": "bg-zinc-900/80 border border-zinc-800 rounded-xl px-4 text-white focus:border-cyan-400 focus:shadow-[0_0_15px_rgba(0,240,255,0.2)]"
+    }
+  },
+  "navigation_structure": {
+    "tabs": [
+      {
+        "id": "sales",
+        "label": "Verkauf",
+        "icon": "calculator",
+        "route": "(tabs)/index"
+      },
+      {
+        "id": "products",
+        "label": "Produkte",
+        "icon": "box-seam",
+        "route": "(tabs)/products"
+      },
+      {
+        "id": "debts",
+        "label": "Schulden",
+        "icon": "notebook",
+        "route": "(tabs)/debts"
+      },
+      {
+        "id": "dashboard",
+        "label": "Übersicht",
+        "icon": "chart-bar",
+        "route": "(tabs)/dashboard"
+      },
+      {
+        "id": "settings",
+        "label": "Einst.",
+        "icon": "gear",
+        "route": "(tabs)/settings"
+      }
+    ]
+  },
+  "visual_assets": {
+    "demo_products": [
+      {
+        "name": "Club Sandwich",
+        "category": "Food",
+        "price": 4.50,
+        "image_url": "https://images.unsplash.com/photo-1546497247-c8755e0deb50?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwxfHxjYWZlJTIwc25hY2slMjBzYW5kd2ljaCUyMHNvZGF8ZW58MHx8fHwxNzczMjIzNTkzfDA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "name": "Iced Latte",
+        "category": "Drinks",
+        "price": 3.20,
+        "image_url": "https://images.unsplash.com/photo-1599299085524-e45b06c01846?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwzfHxjYWZlJTIwc25hY2slMjBzYW5kd2ljaCUyMHNvZGF8ZW58MHx8fHwxNzczMjIzNTkzfDA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "name": "Croissant",
+        "category": "Food",
+        "price": 2.80,
+        "image_url": "https://images.unsplash.com/photo-1738220386872-1cba15f05e62?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHw0fHxjYWZlJTIwc25hY2slMjBzYW5kd2ljaCUyMHNvZGF8ZW58MHx8fHwxNzczMjIzNTkzfDA&ixlib=rb-4.1.0&q=85"
+      }
+    ]
+  },
+  "universal_guidelines": {
+    "general": [
+      "Use NativeWind (Tailwind) for styling. Install it immediately if missing.",
+      "Use 'expo-blur' for all glass effects. Do not use opacity alone.",
+      "Use 'react-native-reanimated' for micro-interactions (press scale, list entry).",
+      "Ensure all touch targets are at least 44x44px.",
+      "Use a Bottom Sheet for the 'Cart' on the Sales screen to maximize product browsing space.",
+      "All numeric values (prices, stock) MUST use the Monospace font.",
+      "Currency format: '12,50 €' (German locale).",
+      "Date format: 'DD.MM.YYYY'."
+    ],
+    "testing": [
+      "Add 'testID' props to all interactive elements (Buttons, Inputs, List Items).",
+      "Use kebab-case for testIDs: 'login-button', 'product-list-item-0'."
+    ],
+    "instructions_to_main_agent": [
+      "Install NativeWind v4: 'yarn add nativewind tailwindcss'",
+      "Install Reanimated: 'yarn add react-native-reanimated'",
+      "Install Lucide Icons: 'yarn add lucide-react-native'",
+      "Install Google Fonts: 'yarn add @expo-google-fonts/space-grotesk @expo-google-fonts/outfit @expo-google-fonts/jetbrains-mono'",
+      "Setup tailwind.config.js with the colors defined in this file."
+    ]
+  }
+}
