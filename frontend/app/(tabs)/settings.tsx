@@ -1,17 +1,58 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, TextInput,
-  Alert, StyleSheet, Platform, Switch, Modal,
+  View, Text, ScrollView, TouchableOpacity, TextInput, Pressable,
+  Alert, StyleSheet, Switch, Modal,
 } from 'react-native';
+import Animated, { FadeIn, FadeInDown, useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '@/src/api';
-import { Colors, Spacing, Radius } from '@/src/theme';
+import { Colors, Spacing, Radius, Timing } from '@/src/theme';
+import { PrimaryButton, SectionHeader, AccentLine } from '@/src/components';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+function SettingRow({ icon, iconColor, iconBg, label, desc, right, testID, onPress, delay }: any) {
+  const scale = useSharedValue(1);
+  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
+  const content = (
+    <View style={s.settingRow}>
+      <View style={[s.settingIcon, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={20} color={iconColor} />
+      </View>
+      <View style={s.settingInfo}>
+        <Text style={s.settingLabel}>{label}</Text>
+        {desc && <Text style={s.settingDesc}>{desc}</Text>}
+      </View>
+      {right}
+    </View>
+  );
+
+  if (onPress) {
+    return (
+      <Animated.View entering={FadeInDown.delay(delay || 0)}>
+        <AnimatedPressable
+          testID={testID}
+          style={animStyle}
+          onPressIn={() => { scale.value = withSpring(0.98, Timing.spring); }}
+          onPressOut={() => { scale.value = withSpring(1, Timing.spring); }}
+          onPress={onPress}
+        >
+          {content}
+        </AnimatedPressable>
+      </Animated.View>
+    );
+  }
+
+  return <Animated.View entering={FadeInDown.delay(delay || 0)}>{content}</Animated.View>;
+}
 
 export default function EinstellungenScreen() {
   const [pinEnabled, setPinEnabled] = useState(false);
-  const [currentPin, setCurrentPin] = useState('');
   const [showPinSetup, setShowPinSetup] = useState(false);
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
@@ -19,210 +60,164 @@ export default function EinstellungenScreen() {
   const [demoLoading, setDemoLoading] = useState(false);
 
   useEffect(() => { loadSettings(); }, []);
-
   const loadSettings = async () => {
     const enabled = await AsyncStorage.getItem('pin_enabled');
     const pin = await AsyncStorage.getItem('app_pin');
     const privacy = await AsyncStorage.getItem('privacy_mode');
     setPinEnabled(enabled === 'true' && !!pin);
-    setCurrentPin(pin || '');
     setPrivacyMode(privacy === 'true');
   };
 
-  const togglePin = async (value: boolean) => {
-    if (value) {
-      setShowPinSetup(true);
-    } else {
+  const togglePin = async (val: boolean) => {
+    if (val) { setShowPinSetup(true); }
+    else {
       await AsyncStorage.removeItem('pin_enabled');
       await AsyncStorage.removeItem('app_pin');
       setPinEnabled(false);
-      setCurrentPin('');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
   };
 
   const savePin = async () => {
-    if (newPin.length !== 4) {
-      Alert.alert('Fehler', 'PIN muss 4 Ziffern haben');
-      return;
-    }
-    if (newPin !== confirmPin) {
-      Alert.alert('Fehler', 'PINs stimmen nicht überein');
-      return;
-    }
+    if (newPin.length !== 4) { Alert.alert('Fehler', 'PIN muss 4 Ziffern haben'); return; }
+    if (newPin !== confirmPin) { Alert.alert('Fehler', 'PINs stimmen nicht überein'); return; }
     await AsyncStorage.setItem('app_pin', newPin);
     await AsyncStorage.setItem('pin_enabled', 'true');
     setPinEnabled(true);
-    setCurrentPin(newPin);
     setShowPinSetup(false);
-    setNewPin('');
-    setConfirmPin('');
+    setNewPin(''); setConfirmPin('');
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     Alert.alert('Erfolg', 'PIN wurde gesetzt');
   };
 
-  const togglePrivacy = async (value: boolean) => {
-    await AsyncStorage.setItem('privacy_mode', value ? 'true' : 'false');
-    setPrivacyMode(value);
+  const togglePrivacy = async (val: boolean) => {
+    await AsyncStorage.setItem('privacy_mode', val ? 'true' : 'false');
+    setPrivacyMode(val);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  const loadDemoData = async () => {
+  const loadDemo = async () => {
     setDemoLoading(true);
     try {
-      const result = await api.loadDemoData();
-      Alert.alert('Erfolg', `${result.products} Produkte, ${result.debts} Schulden, ${result.sales} Verkäufe geladen`);
-    } catch (e: any) {
-      Alert.alert('Fehler', e.message);
-    } finally { setDemoLoading(false); }
+      const r = await api.loadDemoData();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert('Erfolg', `${r.products} Produkte, ${r.debts} Schulden, ${r.sales} Verkäufe geladen`);
+    } catch (e: any) { Alert.alert('Fehler', e.message); }
+    finally { setDemoLoading(false); }
   };
 
-  const deleteAllData = () => {
-    Alert.alert(
-      'Alle Daten löschen?',
-      'Diese Aktion kann nicht rückgängig gemacht werden!',
-      [
-        { text: 'Abbrechen', style: 'cancel' },
-        { text: 'Löschen', style: 'destructive', onPress: async () => {
-          try {
-            await api.deleteAllData();
-            Alert.alert('Erfolg', 'Alle Daten wurden gelöscht');
-          } catch (e: any) {
-            Alert.alert('Fehler', e.message);
-          }
-        }},
-      ]
-    );
+  const deleteAll = () => {
+    Alert.alert('Alle Daten löschen?', 'Diese Aktion kann nicht rückgängig gemacht werden.', [
+      { text: 'Abbrechen', style: 'cancel' },
+      { text: 'Löschen', style: 'destructive', onPress: async () => {
+        try {
+          await api.deleteAllData();
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          Alert.alert('Erfolg', 'Alle Daten wurden gelöscht');
+        } catch (e: any) { Alert.alert('Fehler', e.message); }
+      }},
+    ]);
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.screenTitle}>Einstellungen</Text>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+        <Animated.Text entering={FadeIn} style={s.title}>Einstellungen</Animated.Text>
 
         {/* Security */}
-        <Text style={styles.sectionTitle}>Sicherheit</Text>
-        <View style={styles.card}>
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <Ionicons name="lock-closed-outline" size={22} color={Colors.primary} />
-              <View>
-                <Text style={styles.settingLabel}>PIN-Sperre</Text>
-                <Text style={styles.settingDesc}>App mit PIN schützen</Text>
-              </View>
-            </View>
-            <Switch
-              testID="pin-toggle"
-              value={pinEnabled}
-              onValueChange={togglePin}
-              trackColor={{ false: Colors.textTertiary, true: Colors.primaryDim }}
-              thumbColor={pinEnabled ? Colors.primary : Colors.textSecondary}
-            />
-          </View>
+        <SectionHeader title="Sicherheit" />
+        <Animated.View entering={FadeInDown.delay(80)} style={s.card}>
+          <SettingRow
+            icon="lock-closed-outline" iconColor={Colors.primary} iconBg={Colors.primaryDim}
+            label="PIN-Sperre" desc="App mit PIN schützen"
+            right={
+              <Switch testID="pin-toggle" value={pinEnabled} onValueChange={togglePin}
+                trackColor={{ false: Colors.textMuted, true: Colors.primaryDim }}
+                thumbColor={pinEnabled ? Colors.primary : Colors.textTertiary}
+              />
+            }
+          />
           {pinEnabled && (
-            <TouchableOpacity testID="change-pin-btn" style={styles.subAction} onPress={() => setShowPinSetup(true)}>
-              <Text style={styles.subActionText}>PIN ändern</Text>
+            <TouchableOpacity testID="change-pin-btn" style={s.subRow} onPress={() => setShowPinSetup(true)}>
+              <Text style={s.subRowText}>PIN ändern</Text>
               <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} />
             </TouchableOpacity>
           )}
-        </View>
+        </Animated.View>
 
         {/* Privacy */}
-        <Text style={styles.sectionTitle}>Datenschutz</Text>
-        <View style={styles.card}>
-          <View style={styles.settingRow}>
-            <View style={styles.settingInfo}>
-              <Ionicons name="eye-off-outline" size={22} color={Colors.secondary} />
-              <View>
-                <Text style={styles.settingLabel}>Privat-Modus</Text>
-                <Text style={styles.settingDesc}>Beträge ausblenden</Text>
-              </View>
-            </View>
-            <Switch
-              testID="privacy-toggle"
-              value={privacyMode}
-              onValueChange={togglePrivacy}
-              trackColor={{ false: Colors.textTertiary, true: Colors.secondaryGlow }}
-              thumbColor={privacyMode ? Colors.secondary : Colors.textSecondary}
-            />
-          </View>
-        </View>
+        <SectionHeader title="Datenschutz" />
+        <Animated.View entering={FadeInDown.delay(120)} style={s.card}>
+          <SettingRow
+            icon="eye-off-outline" iconColor={Colors.secondary} iconBg={Colors.secondaryDim}
+            label="Privat-Modus" desc="Beträge ausblenden"
+            right={
+              <Switch testID="privacy-toggle" value={privacyMode} onValueChange={togglePrivacy}
+                trackColor={{ false: Colors.textMuted, true: Colors.secondaryDim }}
+                thumbColor={privacyMode ? Colors.secondary : Colors.textTertiary}
+              />
+            }
+          />
+        </Animated.View>
 
-        {/* Demo Data */}
-        <Text style={styles.sectionTitle}>Daten</Text>
-        <View style={styles.card}>
-          <TouchableOpacity testID="load-demo-btn" style={styles.dataBtn} onPress={loadDemoData} disabled={demoLoading}>
-            <Ionicons name="download-outline" size={22} color={Colors.success} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dataBtnLabel}>Demo-Daten laden</Text>
-              <Text style={styles.dataBtnDesc}>Produkte, Schulden und Verkäufe</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} />
-          </TouchableOpacity>
-          <View style={styles.divider} />
-          <TouchableOpacity testID="delete-data-btn" style={styles.dataBtn} onPress={deleteAllData}>
-            <Ionicons name="trash-outline" size={22} color={Colors.error} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.dataBtnLabel, { color: Colors.error }]}>Alle Daten löschen</Text>
-              <Text style={styles.dataBtnDesc}>Unwiderruflich</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} />
-          </TouchableOpacity>
-        </View>
+        {/* Data */}
+        <SectionHeader title="Daten" />
+        <Animated.View entering={FadeInDown.delay(160)} style={s.card}>
+          <SettingRow testID="load-demo-btn" delay={160}
+            icon="download-outline" iconColor={Colors.success} iconBg={Colors.successDim}
+            label="Demo-Daten laden" desc="Produkte, Schulden, Verkäufe"
+            right={<Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} />}
+            onPress={loadDemo}
+          />
+          <View style={s.divider} />
+          <SettingRow testID="delete-data-btn" delay={200}
+            icon="trash-outline" iconColor={Colors.error} iconBg={Colors.errorDim}
+            label="Alle Daten löschen" desc="Unwiderruflich"
+            right={<Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} />}
+            onPress={deleteAll}
+          />
+        </Animated.View>
 
         {/* About */}
-        <Text style={styles.sectionTitle}>Über</Text>
-        <View style={styles.card}>
-          <View style={styles.aboutRow}>
-            <Text style={styles.aboutLabel}>App</Text>
-            <Text style={styles.aboutValue}>Rechner v1.0</Text>
+        <SectionHeader title="Über" />
+        <Animated.View entering={FadeInDown.delay(240)} style={s.card}>
+          <View style={s.aboutRow}>
+            <LinearGradient colors={[Colors.primary, Colors.secondary]} style={s.appIconSmall}>
+              <Ionicons name="calculator" size={20} color="#FFF" />
+            </LinearGradient>
+            <View>
+              <Text style={s.aboutName}>Rechner</Text>
+              <Text style={s.aboutVersion}>Version 1.0 — Kassen-App</Text>
+            </View>
           </View>
-          <View style={styles.divider} />
-          <View style={styles.aboutRow}>
-            <Text style={styles.aboutLabel}>Zweck</Text>
-            <Text style={styles.aboutValue}>Kassen-App für Kleinunternehmer</Text>
-          </View>
-        </View>
+        </Animated.View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 120 }} />
       </ScrollView>
 
       {/* PIN Setup Modal */}
       <Modal visible={showPinSetup} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHandle} />
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{pinEnabled ? 'PIN ändern' : 'PIN einrichten'}</Text>
+        <View style={s.overlay}>
+          <View style={s.sheet}>
+            <View style={s.handle} />
+            <View style={s.sheetHeader}>
+              <Text style={s.sheetTitle}>{pinEnabled ? 'PIN ändern' : 'PIN einrichten'}</Text>
               <TouchableOpacity testID="close-pin-modal" onPress={() => { setShowPinSetup(false); setNewPin(''); setConfirmPin(''); }}>
                 <Ionicons name="close" size={24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
-            <View style={styles.pinForm}>
-              <Text style={styles.label}>Neuer PIN (4 Ziffern)</Text>
-              <TextInput
-                testID="new-pin-input"
-                style={styles.pinInput}
-                value={newPin}
-                onChangeText={setNewPin}
-                keyboardType="number-pad"
-                maxLength={4}
-                secureTextEntry
-                placeholderTextColor={Colors.textTertiary}
-                placeholder="••••"
+            <View style={s.pinForm}>
+              <Text style={s.label}>Neuer PIN (4 Ziffern)</Text>
+              <TextInput testID="new-pin-input" style={s.pinInput} value={newPin} onChangeText={setNewPin}
+                keyboardType="number-pad" maxLength={4} secureTextEntry
+                placeholderTextColor={Colors.textTertiary} placeholder="----"
               />
-              <Text style={styles.label}>PIN bestätigen</Text>
-              <TextInput
-                testID="confirm-pin-input"
-                style={styles.pinInput}
-                value={confirmPin}
-                onChangeText={setConfirmPin}
-                keyboardType="number-pad"
-                maxLength={4}
-                secureTextEntry
-                placeholderTextColor={Colors.textTertiary}
-                placeholder="••••"
+              <Text style={s.label}>PIN bestätigen</Text>
+              <TextInput testID="confirm-pin-input" style={s.pinInput} value={confirmPin} onChangeText={setConfirmPin}
+                keyboardType="number-pad" maxLength={4} secureTextEntry
+                placeholderTextColor={Colors.textTertiary} placeholder="----"
               />
-              <TouchableOpacity testID="save-pin-btn" style={styles.primaryBtn} onPress={savePin}>
-                <Text style={styles.primaryBtnText}>PIN speichern</Text>
-              </TouchableOpacity>
+              <PrimaryButton testID="save-pin-btn" title="PIN speichern" onPress={savePin} />
             </View>
           </View>
         </View>
@@ -231,33 +226,29 @@ export default function EinstellungenScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Spacing.md },
-  screenTitle: { fontSize: 28, fontWeight: '700', color: Colors.textPrimary, marginBottom: Spacing.lg },
-  sectionTitle: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1, marginBottom: Spacing.sm, marginTop: Spacing.md },
-  card: { backgroundColor: Colors.surfaceGlass, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', marginBottom: Spacing.sm },
-  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: Spacing.md },
-  settingInfo: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, flex: 1 },
-  settingLabel: { color: Colors.textPrimary, fontSize: 16, fontWeight: '500' },
-  settingDesc: { color: Colors.textTertiary, fontSize: 12 },
-  subAction: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.border },
-  subActionText: { color: Colors.primary, fontSize: 14 },
-  dataBtn: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
-  dataBtnLabel: { color: Colors.textPrimary, fontSize: 16, fontWeight: '500' },
-  dataBtnDesc: { color: Colors.textTertiary, fontSize: 12 },
-  divider: { height: 1, backgroundColor: Colors.border, marginHorizontal: Spacing.md },
-  aboutRow: { flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.md },
-  aboutLabel: { color: Colors.textSecondary, fontSize: 14 },
-  aboutValue: { color: Colors.textPrimary, fontSize: 14 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
-  modalSheet: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, paddingBottom: Spacing.xxl },
-  modalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.textTertiary, alignSelf: 'center', marginTop: Spacing.sm, marginBottom: Spacing.sm },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  modalTitle: { fontSize: 20, fontWeight: '700', color: Colors.textPrimary },
-  pinForm: { padding: Spacing.md },
-  label: { color: Colors.textSecondary, fontSize: 13, fontWeight: '500', marginTop: Spacing.md },
-  pinInput: { backgroundColor: Colors.surfaceGlass, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: Spacing.md, height: 56, color: Colors.textPrimary, fontSize: 28, textAlign: 'center', letterSpacing: 12, marginTop: Spacing.sm },
-  primaryBtn: { backgroundColor: Colors.primary, borderRadius: Radius.md, height: 56, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.lg },
-  primaryBtnText: { color: Colors.background, fontSize: 18, fontWeight: '700' },
+  content: { padding: 20 },
+  title: { fontSize: 28, fontWeight: '800', color: Colors.textPrimary, letterSpacing: -0.5, marginBottom: 4 },
+  card: { backgroundColor: Colors.surfaceGlass, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', marginBottom: 8 },
+  settingRow: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14 },
+  settingIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  settingInfo: { flex: 1 },
+  settingLabel: { color: Colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  settingDesc: { color: Colors.textTertiary, fontSize: 12, marginTop: 2 },
+  subRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: Colors.border },
+  subRowText: { color: Colors.primary, fontSize: 14, fontWeight: '600' },
+  divider: { height: 1, backgroundColor: Colors.border, marginHorizontal: 16 },
+  aboutRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  appIconSmall: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  aboutName: { color: Colors.textPrimary, fontSize: 17, fontWeight: '700' },
+  aboutVersion: { color: Colors.textTertiary, fontSize: 13, marginTop: 2 },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, paddingBottom: 40 },
+  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: Colors.textTertiary, alignSelf: 'center', marginTop: 10, marginBottom: 8 },
+  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: Colors.border },
+  sheetTitle: { fontSize: 20, fontWeight: '800', color: Colors.textPrimary },
+  pinForm: { padding: 20 },
+  label: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 6 },
+  pinInput: { backgroundColor: 'rgba(15, 20, 30, 0.8)', borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 16, height: 60, color: Colors.textPrimary, fontSize: 30, textAlign: 'center', letterSpacing: 14, fontFamily: 'monospace' },
 });
